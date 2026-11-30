@@ -1,4 +1,5 @@
 
+
 pipeline {
     agent any
 
@@ -27,7 +28,8 @@ pipeline {
         stage('Tests unitaires') {
             steps {
                 dir('backend') {
-                    sh 'mvn test -Dspring.profiles.active=test'                }
+                    sh 'mvn test -Dspring.profiles.active=test'
+                }
             }
         }
 
@@ -35,6 +37,28 @@ pipeline {
             steps {
                 dir('backend') {
                     sh 'mvn package -DskipTests'
+                }
+            }
+        }
+
+        stage('Docker Build & Push') {
+            steps {
+                dir('backend') {
+                    withCredentials([
+                        usernamePassword(
+                            credentialsId: 'dockerhub-credentials',
+                            usernameVariable: 'DOCKERHUB_USERNAME',
+                            passwordVariable: 'DOCKERHUB_TOKEN'
+                        )
+                    ]) {
+                        sh '''
+                            set +x
+                            docker build -t "$DOCKERHUB_USERNAME/backend-app:latest" .
+                            echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+                            docker push "$DOCKERHUB_USERNAME/backend-app:latest"
+                            docker logout
+                        '''
+                    }
                 }
             }
         }
@@ -49,11 +73,11 @@ pipeline {
         success {
             archiveArtifacts artifacts: 'backend/target/*.jar',
                              fingerprint: true
-            echo 'SUCCESS : Livrable Backend genere !'
+            echo 'SUCCESS : Backend compile, teste et publie sur Docker Hub !'
         }
 
         failure {
-            echo 'FAILURE : Erreur pendant le build Backend.'
+            echo 'FAILURE : Erreur pendant le pipeline CI/CD.'
         }
     }
 }
