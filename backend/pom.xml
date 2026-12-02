@@ -63,6 +63,13 @@
             <artifactId>spring-boot-starter-webmvc-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- Base de données en mémoire pour les tests : permet au test
+             @SpringBootTest de démarrer sans MySQL sur l'agent Jenkins. -->
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
