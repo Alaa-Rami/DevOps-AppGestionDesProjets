@@ -1,0 +1,83 @@
+
+
+pipeline {
+    agent any
+
+    tools {
+        jdk 'JDK21'
+        maven 'M3'
+    }
+
+    stages {
+
+        stage('Checkout') {
+            steps {
+                echo 'Recuperation du code depuis GitHub'
+                checkout scm
+            }
+        }
+
+        stage('Compilation') {
+            steps {
+                dir('backend') {
+                    sh 'mvn clean compile'
+                }
+            }
+        }
+
+        stage('Tests unitaires') {
+            steps {
+                dir('backend') {
+                    sh 'mvn test -Dspring.profiles.active=test'
+                }
+            }
+        }
+
+        stage('Packaging') {
+            steps {
+                dir('backend') {
+                    sh 'mvn package -DskipTests'
+                }
+            }
+        }
+
+        stage('Docker Build & Push') {
+            steps {
+                dir('backend') {
+                    withCredentials([
+                        usernamePassword(
+                            credentialsId: 'dockerhub-credentials',
+                            usernameVariable: 'DOCKERHUB_USERNAME',
+                            passwordVariable: 'DOCKERHUB_TOKEN'
+                        )
+                    ]) {
+                        sh '''
+                            set +x
+                            docker build -t "$DOCKERHUB_USERNAME/backend-app:latest" .
+                            echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+                            docker push "$DOCKERHUB_USERNAME/backend-app:latest"
+                            docker logout
+                        '''
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            junit allowEmptyResults: true,
+                  testResults: 'backend/target/surefire-reports/*.xml'
+        }
+
+        success {
+            archiveArtifacts artifacts: 'backend/target/*.jar',
+                             fingerprint: true
+            echo 'SUCCESS : Backend compile, teste et publie sur Docker Hub !'
+        }
+
+        failure {
+            echo 'FAILURE : Erreur pendant le pipeline CI/CD.'
+        }
+    }
+}
