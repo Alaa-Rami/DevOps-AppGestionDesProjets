@@ -1,13 +1,6 @@
 /*
- * Pipeline CI — Projet DevOps (ESPRIT 4SSA1)
+ * Pipeline CI/CD — Projet DevOps (ESPRIT 4SSA1)
  * Auteur : Marwan Azaiez
- *
- * Enchaînement demandé :
- *   Git Checkout -> Nettoyage -> Compilation -> Tests unitaires -> Génération du JAR
- *
- * On utilise le Maven Wrapper fourni par le projet (backend/mvnw) :
- * il télécharge et utilise Maven 3.9.x, ce qui évite de dépendre de la
- * version de Maven installée sur la machine Jenkins.
  */
 
 pipeline {
@@ -20,7 +13,6 @@ pipeline {
     }
 
     stages {
-
         // ------------------------------------------------------------
         // 1. Récupération du code source depuis le dépôt Git
         // ------------------------------------------------------------
@@ -37,6 +29,7 @@ pipeline {
         stage('Nettoyage') {
             steps {
                 dir('backend') {
+                    sh 'chmod +x mvnw'
                     sh './mvnw -B -ntp clean'
                 }
             }
@@ -49,11 +42,6 @@ pipeline {
             steps {
                 dir('backend') {
                     sh './mvnw -B -ntp compile'
-                }
-            }
-            post {
-                success {
-                    echo 'Compilation terminée : classes Java générées dans backend/target/classes'
                 }
             }
         }
@@ -69,16 +57,13 @@ pipeline {
             }
             post {
                 always {
-                    // Publie le rapport Surefire dans Jenkins (onglet "Tests")
-                    junit allowEmptyResults: true,
-                          testResults: 'backend/target/surefire-reports/*.xml'
+                    junit allowEmptyResults: true, testResults: 'backend/target/surefire-reports/*.xml'
                 }
             }
         }
 
         // ------------------------------------------------------------
         // 5. Génération du fichier JAR  (mvn package)
-        //    Les tests ont déjà été exécutés à l'étape précédente.
         // ------------------------------------------------------------
         stage('Package JAR') {
             steps {
@@ -92,21 +77,31 @@ pipeline {
                 }
             }
         }
+
+        // ------------------------------------------------------------
+        // 6. Construction de l'image Docker (CD)
+        // ------------------------------------------------------------
+        stage('Build Docker Image') {
+            steps {
+                dir('backend') {
+                    sh 'docker build -t backend-app:latest .'
+                }
+            }
+        }
     }
 
+    // ------------------------------------------------------------
+    // Actions de fin de pipeline
+    // ------------------------------------------------------------
     post {
         success {
-            // Le livrable est conservé par Jenkins après le build
-            archiveArtifacts artifacts: 'backend/target/*.jar',
-                             fingerprint: true,
-                             allowEmptyArchive: false
-            echo '✅ Pipeline CI réussi : JAR généré et archivé.'
+            archiveArtifacts artifacts: 'backend/target/*.jar', fingerprint: true, allowEmptyArchive: false
+            echo '✅ Pipeline CI/CD réussi : JAR généré et image Docker construite.'
         }
         failure {
             echo '❌ Pipeline en échec : consulter les logs de l’étape concernée.'
         }
         cleanup {
-            // Nettoie l’espace de travail à la fin (optionnel)
             cleanWs()
         }
     }
