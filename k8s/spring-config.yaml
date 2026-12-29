@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: spring-config
+  namespace: devops
+data:
+  MYSQL_DATABASE: "test_db"
+  SPRING_DATASOURCE_URL: "jdbc:mysql://mysql-service:3306/test_db?createDatabaseIfNotExist=true"
+  SPRING_JPA_HIBERNATE_DDL_AUTO: "update"
